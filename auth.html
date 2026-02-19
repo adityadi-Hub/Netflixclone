@@ -1,0 +1,838 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Netflix — Sign In</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap"
+        rel="stylesheet" />
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+    <style>
+        /* ─── Reset & Base ─────────────────────────────────────────── */
+        *,
+        *::before,
+        *::after {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        :root {
+            --red: #e50914;
+            --red-dark: #b20710;
+            --red-glow: rgba(229, 9, 20, 0.55);
+            --glass-bg: rgba(10, 10, 10, 0.65);
+            --glass-border: rgba(229, 9, 20, 0.25);
+            --input-bg: rgba(255, 255, 255, 0.06);
+            --text: #f5f5f5;
+            --muted: rgba(255, 255, 255, 0.45);
+            --success: #46d369;
+            --error-col: #ff6b6b;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+            color: var(--text);
+            position: relative;
+        }
+
+        /* ─── Animated Background ──────────────────────────────────── */
+        .bg {
+            position: fixed;
+            inset: 0;
+            z-index: 0;
+            background: #000;
+            overflow: hidden;
+        }
+
+        .bg::before {
+            content: '';
+            position: absolute;
+            inset: -50%;
+            background:
+                radial-gradient(ellipse 80% 60% at 20% 30%, rgba(229, 9, 20, 0.35) 0%, transparent 60%),
+                radial-gradient(ellipse 70% 70% at 80% 70%, rgba(180, 0, 10, 0.25) 0%, transparent 60%),
+                radial-gradient(ellipse 60% 60% at 50% 50%, rgba(80, 0, 5, 0.4) 0%, transparent 70%);
+            animation: bgPulse 8s ease-in-out infinite alternate;
+        }
+
+        .bg::after {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background: url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' fill-rule='evenodd'%3E%3Cg fill='%23ff0000' fill-opacity='0.03'%3E%3Cpath d='M36 34v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zm0-30V0h-2v4h-4v2h4v4h2V6h4V4h-4zM6 34v-4H4v4H0v2h4v4h2v-4h4v-2H6zM6 4V0H4v4H0v2h4v4h2V6h4V4H6z'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E");
+            opacity: 0.4;
+        }
+
+        @keyframes bgPulse {
+            0% {
+                transform: scale(1) rotate(0deg);
+                opacity: 1;
+            }
+
+            50% {
+                transform: scale(1.08) rotate(3deg);
+                opacity: 0.85;
+            }
+
+            100% {
+                transform: scale(1.04) rotate(-2deg);
+                opacity: 1;
+            }
+        }
+
+        /* ─── Floating Particles ───────────────────────────────────── */
+        .particles {
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            z-index: 1;
+        }
+
+        .particle {
+            position: absolute;
+            width: 2px;
+            height: 2px;
+            background: var(--red);
+            border-radius: 50%;
+            box-shadow: 0 0 6px 2px var(--red-glow);
+            animation: floatUp linear infinite;
+            opacity: 0;
+        }
+
+        @keyframes floatUp {
+            0% {
+                transform: translateY(100vh) scale(0);
+                opacity: 0;
+            }
+
+            10% {
+                opacity: 0.8;
+            }
+
+            90% {
+                opacity: 0.4;
+            }
+
+            100% {
+                transform: translateY(-10vh) scale(1);
+                opacity: 0;
+            }
+        }
+
+        /* ─── Netflix Logo ─────────────────────────────────────────── */
+        .logo-wrapper {
+            position: fixed;
+            top: 28px;
+            left: 36px;
+            z-index: 10;
+        }
+
+        .netflix-logo {
+            font-size: 2.2rem;
+            font-weight: 800;
+            letter-spacing: -1px;
+            background: linear-gradient(135deg, var(--red), #ff4444);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            text-shadow: none;
+            filter: drop-shadow(0 0 12px var(--red-glow));
+        }
+
+        /* ─── Main Card ────────────────────────────────────────────── */
+        .card-wrapper {
+            position: relative;
+            z-index: 5;
+            width: 100%;
+            max-width: 440px;
+            padding: 16px;
+        }
+
+        .card {
+            background: var(--glass-bg);
+            backdrop-filter: blur(28px) saturate(180%);
+            -webkit-backdrop-filter: blur(28px) saturate(180%);
+            border: 1px solid var(--glass-border);
+            border-radius: 20px;
+            padding: 44px 40px 40px;
+            box-shadow:
+                0 0 0 1px rgba(229, 9, 20, 0.08),
+                0 8px 32px rgba(0, 0, 0, 0.7),
+                0 0 60px rgba(229, 9, 20, 0.12),
+                inset 0 1px 0 rgba(255, 255, 255, 0.07);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .card::before {
+            content: '';
+            position: absolute;
+            top: -1px;
+            left: -1px;
+            right: -1px;
+            height: 2px;
+            background: linear-gradient(90deg, transparent, var(--red), transparent);
+            animation: shimmer 3s ease-in-out infinite;
+        }
+
+        @keyframes shimmer {
+
+            0%,
+            100% {
+                opacity: 0.5;
+                transform: scaleX(0.8);
+            }
+
+            50% {
+                opacity: 1;
+                transform: scaleX(1);
+            }
+        }
+
+        /* ─── Tab Toggle ───────────────────────────────────────────── */
+        .tab-group {
+            display: flex;
+            gap: 0;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 12px;
+            padding: 4px;
+            margin-bottom: 36px;
+        }
+
+        .tab-btn {
+            flex: 1;
+            padding: 10px;
+            border: none;
+            background: transparent;
+            color: var(--muted);
+            font-size: 0.88rem;
+            font-weight: 600;
+            font-family: inherit;
+            border-radius: 9px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            position: relative;
+            z-index: 1;
+        }
+
+        .tab-btn.active {
+            color: #fff;
+            background: linear-gradient(135deg, var(--red-dark), var(--red));
+            box-shadow: 0 0 16px var(--red-glow), 0 2px 8px rgba(0, 0, 0, 0.4);
+        }
+
+        /* ─── Form Panels ──────────────────────────────────────────── */
+        .forms-container {
+            position: relative;
+            min-height: 320px;
+        }
+
+        .form-panel {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+            transition: opacity 0.4s ease, transform 0.4s ease;
+        }
+
+        .form-panel.hidden {
+            opacity: 0;
+            pointer-events: none;
+            transform: translateX(24px);
+        }
+
+        .form-panel.visible {
+            opacity: 1;
+            pointer-events: all;
+            transform: translateX(0);
+        }
+
+        /* ─── Floating Label Inputs ────────────────────────────────── */
+        .field {
+            position: relative;
+        }
+
+        .field input {
+            width: 100%;
+            padding: 18px 16px 6px;
+            background: var(--input-bg);
+            border: 1.5px solid rgba(255, 255, 255, 0.1);
+            border-radius: 10px;
+            color: var(--text);
+            font-size: 0.95rem;
+            font-family: inherit;
+            outline: none;
+            transition: border-color 0.3s ease, box-shadow 0.3s ease, background 0.3s ease;
+            caret-color: var(--red);
+        }
+
+        .field input:focus {
+            border-color: var(--red);
+            background: rgba(229, 9, 20, 0.06);
+            box-shadow:
+                0 0 0 3px rgba(229, 9, 20, 0.18),
+                0 0 20px rgba(229, 9, 20, 0.15),
+                inset 0 1px 0 rgba(255, 255, 255, 0.05);
+        }
+
+        .field input:focus+label,
+        .field input:not(:placeholder-shown)+label {
+            top: 7px;
+            font-size: 0.72rem;
+            color: var(--red);
+            font-weight: 600;
+            letter-spacing: 0.4px;
+        }
+
+        .field label {
+            position: absolute;
+            left: 16px;
+            top: 50%;
+            transform: translateY(-50%);
+            color: var(--muted);
+            font-size: 0.9rem;
+            font-weight: 400;
+            pointer-events: none;
+            transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+            transform-origin: left center;
+        }
+
+        /* ─── Password Toggle ──────────────────────────────────────── */
+        .field .eye-btn {
+            position: absolute;
+            right: 14px;
+            top: 50%;
+            transform: translateY(-50%);
+            background: none;
+            border: none;
+            cursor: pointer;
+            color: var(--muted);
+            padding: 4px;
+            transition: color 0.2s;
+            font-size: 1rem;
+        }
+
+        .field .eye-btn:hover {
+            color: var(--text);
+        }
+
+        /* ─── Submit Button ────────────────────────────────────────── */
+        .btn-submit {
+            width: 100%;
+            padding: 15px;
+            border: none;
+            border-radius: 10px;
+            background: linear-gradient(135deg, #b20710 0%, var(--red) 50%, #ff4444 100%);
+            background-size: 200% 200%;
+            color: #fff;
+            font-size: 0.95rem;
+            font-weight: 700;
+            font-family: inherit;
+            letter-spacing: 0.5px;
+            cursor: pointer;
+            margin-top: 6px;
+            position: relative;
+            overflow: hidden;
+            transition: transform 0.2s ease, box-shadow 0.3s ease;
+            animation: gradientShift 4s ease infinite;
+        }
+
+        @keyframes gradientShift {
+            0% {
+                background-position: 0% 50%;
+            }
+
+            50% {
+                background-position: 100% 50%;
+            }
+
+            100% {
+                background-position: 0% 50%;
+            }
+        }
+
+        .btn-submit::after {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(135deg, rgba(255, 255, 255, 0.15), transparent);
+            opacity: 0;
+            transition: opacity 0.3s;
+        }
+
+        .btn-submit:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 0 28px var(--red-glow), 0 8px 24px rgba(229, 9, 20, 0.4);
+        }
+
+        .btn-submit:hover::after {
+            opacity: 1;
+        }
+
+        .btn-submit:active {
+            transform: translateY(0);
+        }
+
+        .btn-submit:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        /* Loading spinner inside button */
+        .btn-submit .spinner {
+            display: none;
+            width: 18px;
+            height: 18px;
+            border: 2px solid rgba(255, 255, 255, 0.3);
+            border-top-color: #fff;
+            border-radius: 50%;
+            animation: spin 0.7s linear infinite;
+            margin: 0 auto;
+        }
+
+        .btn-submit.loading .btn-text {
+            display: none;
+        }
+
+        .btn-submit.loading .spinner {
+            display: block;
+        }
+
+        @keyframes spin {
+            to {
+                transform: rotate(360deg);
+            }
+        }
+
+        /* ─── Alert Messages ───────────────────────────────────────── */
+        .alert {
+            padding: 12px 16px;
+            border-radius: 10px;
+            font-size: 0.83rem;
+            font-weight: 500;
+            line-height: 1.5;
+            display: none;
+            animation: slideDown 0.3s ease;
+        }
+
+        .alert.show {
+            display: flex;
+            align-items: flex-start;
+            gap: 10px;
+        }
+
+        @keyframes slideDown {
+            from {
+                opacity: 0;
+                transform: translateY(-8px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .alert-success {
+            background: rgba(70, 211, 105, 0.12);
+            border: 1px solid rgba(70, 211, 105, 0.3);
+            color: var(--success);
+        }
+
+        .alert-error {
+            background: rgba(255, 107, 107, 0.12);
+            border: 1px solid rgba(255, 107, 107, 0.3);
+            color: var(--error-col);
+        }
+
+        .alert-icon {
+            font-size: 1rem;
+            flex-shrink: 0;
+            margin-top: 1px;
+        }
+
+        /* ─── Divider ──────────────────────────────────────────────── */
+        .divider {
+            text-align: center;
+            position: relative;
+            color: var(--muted);
+            font-size: 0.78rem;
+            margin: 4px 0;
+        }
+
+        .divider::before,
+        .divider::after {
+            content: '';
+            position: absolute;
+            top: 50%;
+            width: calc(50% - 24px);
+            height: 1px;
+            background: rgba(255, 255, 255, 0.1);
+        }
+
+        .divider::before {
+            left: 0;
+        }
+
+        .divider::after {
+            right: 0;
+        }
+
+        /* ─── Footer text ──────────────────────────────────────────── */
+        .card-footer {
+            margin-top: 28px;
+            text-align: center;
+            font-size: 0.8rem;
+            color: var(--muted);
+        }
+
+        .card-footer a {
+            color: var(--text);
+            text-decoration: none;
+            font-weight: 600;
+            border-bottom: 1px solid var(--red);
+            padding-bottom: 1px;
+            transition: color 0.2s;
+        }
+
+        .card-footer a:hover {
+            color: var(--red);
+        }
+
+        /* ─── Responsive ───────────────────────────────────────────── */
+        @media (max-width: 480px) {
+            .card {
+                padding: 36px 24px 32px;
+                border-radius: 16px;
+            }
+
+            .card-wrapper {
+                padding: 12px;
+            }
+
+            .netflix-logo {
+                font-size: 1.8rem;
+            }
+
+            .logo-wrapper {
+                top: 20px;
+                left: 20px;
+            }
+        }
+
+        /* ─── Heading ──────────────────────────────────────────────── */
+        .card-heading {
+            font-size: 1.55rem;
+            font-weight: 800;
+            letter-spacing: -0.5px;
+            margin-bottom: 4px;
+            background: linear-gradient(135deg, #fff 60%, rgba(255, 255, 255, 0.7));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .card-subheading {
+            font-size: 0.82rem;
+            color: var(--muted);
+            margin-bottom: 28px;
+        }
+
+        /* ─── Form Heights (for absolute positioning) ──────────────── */
+        #loginPanel {
+            min-height: 260px;
+        }
+
+        #registerPanel {
+            min-height: 320px;
+        }
+    </style>
+</head>
+
+<body>
+
+    <!-- Background -->
+    <div class="bg"></div>
+    <div class="particles" id="particles"></div>
+
+    <!-- Netflix Logo -->
+    <div class="logo-wrapper">
+        <span class="netflix-logo">NETFLIX</span>
+    </div>
+
+    <!-- Auth Card -->
+    <div class="card-wrapper">
+        <div class="card">
+
+            <h1 class="card-heading" id="cardHeading">Welcome Back</h1>
+            <p class="card-subheading" id="cardSub">Sign in to continue watching</p>
+
+            <!-- Tab Switcher -->
+            <div class="tab-group" role="tablist">
+                <button class="tab-btn active" id="tabLogin" role="tab" onclick="switchTab('login')">Sign In</button>
+                <button class="tab-btn" id="tabRegister" role="tab" onclick="switchTab('register')">Sign Up</button>
+            </div>
+
+            <!-- Global Alert -->
+            <div class="alert" id="globalAlert">
+                <span class="alert-icon" id="alertIcon"></span>
+                <span id="alertMsg"></span>
+            </div>
+
+            <!-- Forms Container -->
+            <div class="forms-container">
+
+                <!-- LOGIN PANEL -->
+                <div class="form-panel visible" id="loginPanel">
+                    <div class="field">
+                        <input type="email" id="loginEmail" placeholder=" " autocomplete="email" required />
+                        <label for="loginEmail">Email address</label>
+                    </div>
+
+                    <div class="field">
+                        <input type="password" id="loginPassword" placeholder=" " autocomplete="current-password"
+                            required />
+                        <label for="loginPassword">Password</label>
+                        <button class="eye-btn" type="button" onclick="togglePwd('loginPassword', this)">👁</button>
+                    </div>
+
+                    <button class="btn-submit" id="loginBtn" onclick="handleLogin()">
+                        <span class="btn-text">Sign In</span>
+                        <div class="spinner"></div>
+                    </button>
+                </div>
+
+                <!-- REGISTER PANEL -->
+                <div class="form-panel hidden" id="registerPanel">
+                    <div class="field">
+                        <input type="text" id="regName" placeholder=" " autocomplete="name" required />
+                        <label for="regName">Full Name</label>
+                    </div>
+
+                    <div class="field">
+                        <input type="email" id="regEmail" placeholder=" " autocomplete="email" required />
+                        <label for="regEmail">Email address</label>
+                    </div>
+
+                    <div class="field">
+                        <input type="password" id="regPassword" placeholder=" " autocomplete="new-password" required />
+                        <label for="regPassword">Password (min 8 chars)</label>
+                        <button class="eye-btn" type="button" onclick="togglePwd('regPassword', this)">👁</button>
+                    </div>
+
+                    <button class="btn-submit" id="registerBtn" onclick="handleRegister()">
+                        <span class="btn-text">Create Account</span>
+                        <div class="spinner"></div>
+                    </button>
+                </div>
+
+            </div><!-- /forms-container -->
+
+            <!-- Footer -->
+            <div class="card-footer">
+                <p id="footerText">
+                    New to Netflix? <a href="#" onclick="switchTab('register'); return false;">Sign up now</a>
+                </p>
+            </div>
+
+        </div><!-- /card -->
+    </div><!-- /card-wrapper -->
+
+    <!-- ══════ SCRIPT ══════════════════════════════════════════════ -->
+    <script>
+        /* ── Supabase Init ─────────────────────────────────────────── */
+        const SUPABASE_URL = 'https://jwkcywjvtvcwbnttkeyq.supabase.co';
+        const SUPABASE_ANON = 'sb_publishable_0tATn8j4vzGEaDZLtXqspQ_fvHe5qL3';
+        const { createClient } = supabase;
+        const sb = createClient(SUPABASE_URL, SUPABASE_ANON);
+
+        /* ── Particles ─────────────────────────────────────────────── */
+        const particleContainer = document.getElementById('particles');
+        for (let i = 0; i < 28; i++) {
+            const p = document.createElement('div');
+            p.className = 'particle';
+            p.style.cssText = `
+      left: ${Math.random() * 100}%;
+      width: ${Math.random() * 3 + 1}px;
+      height: ${Math.random() * 3 + 1}px;
+      animation-duration: ${Math.random() * 12 + 8}s;
+      animation-delay: ${Math.random() * 10}s;
+    `;
+            particleContainer.appendChild(p);
+        }
+
+        /* ── Tab Switch ────────────────────────────────────────────── */
+        let currentTab = 'login';
+
+        function switchTab(tab) {
+            if (tab === currentTab) return;
+            currentTab = tab;
+            hideAlert();
+
+            const loginPanel = document.getElementById('loginPanel');
+            const registerPanel = document.getElementById('registerPanel');
+            const tabLogin = document.getElementById('tabLogin');
+            const tabRegister = document.getElementById('tabRegister');
+            const heading = document.getElementById('cardHeading');
+            const sub = document.getElementById('cardSub');
+            const footer = document.getElementById('footerText');
+
+            if (tab === 'login') {
+                loginPanel.classList.replace('hidden', 'visible');
+                registerPanel.classList.replace('visible', 'hidden');
+                tabLogin.classList.add('active');
+                tabRegister.classList.remove('active');
+                heading.textContent = 'Welcome Back';
+                sub.textContent = 'Sign in to continue watching';
+                footer.innerHTML = `New to Netflix? <a href="#" onclick="switchTab('register'); return false;">Sign up now</a>`;
+                document.title = 'Netflix — Sign In';
+            } else {
+                registerPanel.classList.replace('hidden', 'visible');
+                loginPanel.classList.replace('visible', 'hidden');
+                tabRegister.classList.add('active');
+                tabLogin.classList.remove('active');
+                heading.textContent = 'Create Account';
+                sub.textContent = 'Start your Netflix journey today';
+                footer.innerHTML = `Already have an account? <a href="#" onclick="switchTab('login'); return false;">Sign in</a>`;
+                document.title = 'Netflix — Sign Up';
+            }
+        }
+
+        /* ── Alert ─────────────────────────────────────────────────── */
+        function showAlert(type, msg) {
+            const el = document.getElementById('globalAlert');
+            const icon = document.getElementById('alertIcon');
+            const text = document.getElementById('alertMsg');
+            el.className = `alert alert-${type} show`;
+            icon.textContent = type === 'success' ? '✅' : '⚠️';
+            text.textContent = msg;
+        }
+
+        function hideAlert() {
+            document.getElementById('globalAlert').className = 'alert';
+        }
+
+        /* ── Loading State ─────────────────────────────────────────── */
+        function setLoading(btn, state) {
+            btn.disabled = state;
+            btn.classList.toggle('loading', state);
+        }
+
+        /* ── Password Toggle ───────────────────────────────────────── */
+        function togglePwd(id, btn) {
+            const inp = document.getElementById(id);
+            const isText = inp.type === 'text';
+            inp.type = isText ? 'password' : 'text';
+            btn.textContent = isText ? '👁' : '🙈';
+        }
+
+        /* ── Validation ────────────────────────────────────────────── */
+        function validateEmail(v) { return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v); }
+
+        /* ── Login ─────────────────────────────────────────────────── */
+        async function handleLogin() {
+            const email = document.getElementById('loginEmail').value.trim();
+            const password = document.getElementById('loginPassword').value;
+            const btn = document.getElementById('loginBtn');
+
+            if (!email || !password) return showAlert('error', 'Please fill in all fields.');
+            if (!validateEmail(email)) return showAlert('error', 'Enter a valid email address.');
+
+            setLoading(btn, true);
+            hideAlert();
+
+            try {
+                const { data, error } = await sb.auth.signInWithPassword({ email, password });
+                if (error) throw error;
+                showAlert('success', `Welcome back, ${data.user.email}! Redirecting…`);
+                setTimeout(() => {
+                    // Redirect after successful login (adjust as needed)
+                    window.location.href = 'https://webmovies-two.vercel.app/';
+                }, 1800);
+            } catch (err) {
+                const msg = err.message === 'Invalid login credentials'
+                    ? 'Incorrect email or password. Please try again.'
+                    : err.message;
+                showAlert('error', msg);
+            } finally {
+                setLoading(btn, false);
+            }
+        }
+
+        /* ── Register ──────────────────────────────────────────────── */
+        async function handleRegister() {
+            const name = document.getElementById('regName').value.trim();
+            const email = document.getElementById('regEmail').value.trim();
+            const password = document.getElementById('regPassword').value;
+            const btn = document.getElementById('registerBtn');
+
+            if (!name || !email || !password) return showAlert('error', 'Please fill in all fields.');
+            if (name.length < 2) return showAlert('error', 'Name must be at least 2 characters.');
+            if (!validateEmail(email)) return showAlert('error', 'Enter a valid email address.');
+            if (password.length < 8) return showAlert('error', 'Password must be at least 8 characters.');
+
+            setLoading(btn, true);
+            hideAlert();
+
+            try {
+                /* 1. Sign up via Supabase Auth */
+                const { data, error } = await sb.auth.signUp({
+                    email,
+                    password,
+                    options: { data: { full_name: name } }
+                });
+                if (error) throw error;
+
+                /* 2. Insert into public "users" table */
+                if (data.user) {
+                    const { error: dbErr } = await sb
+                        .from('users')
+                        .insert([{ id: data.user.id, name, email }]);
+                    // Silently ignore if table doesn't exist (RLS or table missing)
+                    if (dbErr) console.warn('users table insert:', dbErr.message);
+                }
+
+                showAlert('success', '🎉 Account created! Check your email to confirm your account, then sign in.');
+                /* Reset form */
+                ['regName', 'regEmail', 'regPassword'].forEach(id => document.getElementById(id).value = '');
+                setTimeout(() => switchTab('login'), 3000);
+            } catch (err) {
+                const msg = err.message.includes('already registered')
+                    ? 'This email is already registered. Try signing in instead.'
+                    : err.message;
+                showAlert('error', msg);
+            } finally {
+                setLoading(btn, false);
+            }
+        }
+
+        /* ── Enter Key Support ─────────────────────────────────────── */
+        document.addEventListener('keydown', e => {
+            if (e.key !== 'Enter') return;
+            if (currentTab === 'login') handleLogin();
+            else handleRegister();
+        });
+
+        /* ── Check existing session ────────────────────────────────── */
+        (async () => {
+            const { data: { session } } = await sb.auth.getSession();
+            if (session) {
+                showAlert('success', `Already signed in as ${session.user.email}. Redirecting…`);
+                setTimeout(() => window.location.href = 'https://webmovies-two.vercel.app/', 1500);
+            }
+        })();
+    </script>
+</body>
+
+</html>
